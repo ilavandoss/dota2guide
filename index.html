@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Dota 2 Hub — Telegram Mini App</title>
+    <!-- Подключение Telegram WebApp SDK -->
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <!-- Подключение Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Подключение иконок Lucide -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Шрифт Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        dota: {
+                            bg: '#0b0e14',
+                            card: '#151923',
+                            cardHover: '#1e2433',
+                            red: '#e23628',
+                            redDark: '#9e1c12',
+                            gold: '#f59e0b',
+                            border: '#242b3d'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Скрытие скроллбаров для нативного мобильного вида */
+        ::-webkit-scrollbar {
+            display: none;
+        }
+        body {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+            background-color: #0b0e14;
+            color: #f3f4f6;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Анимация появления вкладок */
+        .tab-content {
+            animation: fadeIn 0.2s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between pb-20">
+
+    <!-- ВЕРХНЯЯ ПАНЕЛЬ (ПРОФИЛЬ И БАЛАНС) -->
+    <header class="sticky top-0 z-40 bg-dota-bg/90 backdrop-blur-md border-b border-dota-border px-4 py-3 flex items-center justify-between">
+        <div onclick="openSteamModal()" class="flex items-center gap-3 cursor-pointer active:opacity-80 transition-opacity" title="Нажми, чтобы привязать Steam ID">
+            <div class="relative">
+                <img id="user-avatar" src="https://placehold.co/100x100/e23628/ffffff?text=D2" alt="Avatar" class="w-10 h-10 rounded-xl object-cover border border-dota-red/50">
+                <span class="absolute -bottom-1 -right-1 w-3.5 h-3.5 bg-emerald-500 border-2 border-dota-bg rounded-full"></span>
+            </div>
+            <div>
+                <div class="flex items-center gap-1.5">
+                    <h1 id="user-name" class="font-bold text-sm text-white">Pudge_Enjoyer</h1>
+                    <span id="user-rank" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-dota-red/20 text-dota-red border border-dota-red/30">DIVINE IV</span>
+                </div>
+                <p id="user-subtext" class="text-xs text-gray-400 flex items-center gap-1">
+                    <span>Привязать Steam ID</span> <i data-lucide="link" class="w-3 h-3 text-dota-red"></i>
+                </p>
+            </div>
+        </div>
+
+        <!-- Баланс внутренней валюты (Золото) -->
+        <div class="flex items-center gap-1.5 bg-dota-card border border-dota-gold/30 px-3 py-1.5 rounded-xl shadow-inner">
+            <i data-lucide="coins" class="w-4 h-4 text-dota-gold"></i>
+            <span id="user-gold" class="font-bold text-sm text-dota-gold">1,250</span>
+        </div>
+    </header>
+
+    <!-- ОСНОВНОЙ КОНТЕНТ -->
+    <main class="flex-1 px-4 pt-4 max-w-lg mx-auto w-full">
+
+        <!-- 1. ГЛАВНЫЙ ЭКРАН (ХАБ С КНОПКАМИ) -->
+        <section id="view-home" class="tab-content space-y-5">
+            <!-- Баннер актуального патча -->
+            <div onclick="switchTab('updates')" class="relative overflow-hidden rounded-2xl bg-gradient-to-r from-dota-redDark via-[#3a1216] to-dota-card border border-dota-red/40 p-4 cursor-pointer active:scale-[0.98] transition-transform">
+                <div class="relative z-10 flex justify-between items-center">
+                    <div>
+                        <span class="inline-block text-[10px] font-extrabold uppercase tracking-wider bg-dota-red text-white px-2 py-0.5 rounded-md mb-1.5">Новый патч</span>
+                        <h2 class="text-lg font-extrabold text-white">Обновление 7.38b</h2>
+                        <p class="text-xs text-gray-300 mt-0.5">Нерф Ringmaster и ребаланс нейтралок</p>
+                    </div>
+                    <div class="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center">
+                        <i data-lucide="chevron-right" class="w-5 h-5 text-white"></i>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Сетка из 6 главных кнопок навигации -->
+            <div>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3">Разделы приложения</h3>
+                <div class="grid grid-cols-2 gap-3">
+                    <!-- Кнопка: Мета -->
+                    <button onclick="switchTab('meta')" class="flex flex-col items-start p-4 rounded-2xl bg-dota-card hover:bg-dota-cardHover border border-dota-border active:scale-95 transition-all text-left group">
+                        <div class="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
+                            <i data-lucide="trending-up" class="w-5 h-5"></i>
+                        </div>
+                        <span class="font-bold text-white text-sm">Мета героев</span>
+                        <span class="text-[11px] text-gray-400 mt-0.5">Винрейт и пикрейт</span>
+                    </button>
+
+                    <!-- Кнопка: Поиск игроков -->
+                    <button onclick="switchTab('lfg')" class="flex flex-col items-start p-4 rounded-2xl bg-dota-card hover:bg-dota-cardHover border border-dota-border active:scale-95 transition-all text-left group">
+                        <div class="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-400 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
+                            <i data-lucide="users" class="w-5 h-5"></i>
+                        </div>
+                        <span class="font-bold text-white text-sm">Поиск игроков</span>
+                        <span class="text-[11px] text-gray-400 mt-0.5">Найти пати в рейтинг</span>
+                    </button>
+
+                    <!-- Кнопка: Предметы -->
+                    <button onclick="switchTab('items')" class="flex flex-col items-start p-4 rounded-2xl bg-dota-card hover:bg-dota-cardHover border border-dota-border active:scale-95 transition-all text-left group">
+                        <div class="w-10 h-10 rounded-xl bg-purple-500/10 text-purple-400 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
+                            <i data-lucide="swords" class="w-5 h-5"></i>
+                        </div>
+                        <span class="font-bold text-white text-sm">Предметы</span>
+                        <span class="text-[11px] text-gray-400 mt-0.5">База артефактов и сборок</span>
+                    </button>
+
+                    <!-- Кнопка: Мини-игры -->
+                    <button onclick="switchTab('games')" class="flex flex-col items-start p-4 rounded-2xl bg-dota-card hover:bg-dota-cardHover border border-dota-border active:scale-95 transition-all text-left group relative overflow-hidden">
+                        <span class="absolute top-2.5 right-2.5 text-[9px] font-bold bg-dota-gold/20 text-dota-gold px-1.5 py-0.5 rounded">+GOLD</span>
+                        <div class="w-10 h-10 rounded-xl bg-dota-gold/10 text-dota-gold flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
+                            <i data-lucide="gamepad-2" class="w-5 h-5"></i>
+                        </div>
+                        <span class="font-bold text-white text-sm">Мини-игры</span>
+                        <span class="text-[11px] text-gray-400 mt-0.5">Фарм золота и квизы</span>
+                    </button>
+
+                    <!-- Кнопка: Магазин -->
+                    <button onclick="switchTab('shop')" class="flex flex-col items-start p-4 rounded-2xl bg-dota-card hover:bg-dota-cardHover border border-dota-border active:scale-95 transition-all text-left group">
+                        <div class="w-10 h-10 rounded-xl bg-dota-red/10 text-dota-red flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
+                            <i data-lucide="shopping-bag" class="w-5 h-5"></i>
+                        </div>
+                        <span class="font-bold text-white text-sm">Магазин</span>
+                        <span class="text-[11px] text-gray-400 mt-0.5">Скины, Dota Plus, сеты</span>
+                    </button>
+
+                    <!-- Кнопка: Обновления -->
+                    <button onclick="switchTab('updates')" class="flex flex-col items-start p-4 rounded-2xl bg-dota-card hover:bg-dota-cardHover border border-dota-border active:scale-95 transition-all text-left group">
+                        <div class="w-10 h-10 rounded-xl bg-cyan-500/10 text-cyan-400 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
+                            <i data-lucide="file-text" class="w-5 h-5"></i>
+                        </div>
+                        <span class="font-bold text-white text-sm">Обновления</span>
+                        <span class="text-[11px] text-gray-400 mt-0.5">Патчноуты и новости</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. РАЗДЕЛ: МЕТА ГЕРОЕВ -->
+        <section id="view-meta" class="tab-content hidden space-y-4">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h2 class="text-lg font-extrabold text-white">Живая мета Dota 2</h2>
+                    <p class="text-[11px] text-emerald-400 flex items-center gap-1">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Данные OpenDota API (Immortal)
+                    </p>
+                </div>
+                <button onclick="fetchLiveMeta(true)" class="p-2 rounded-xl bg-dota-card border border-dota-border text-gray-300 hover:text-white active:scale-95 transition-transform">
+                    <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <!-- Фильтр по ролям -->
+            <div class="flex gap-2 overflow-x-auto pb-1" id="meta-filters">
+                <button onclick="filterMeta('ALL', this)" class="meta-filter-btn active px-3 py-1.5 rounded-xl text-xs font-semibold bg-dota-red text-white">Все</button>
+                <button onclick="filterMeta('Carry', this)" class="meta-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-dota-card text-gray-400 border border-dota-border">Керри</button>
+                <button onclick="filterMeta('Nuker', this)" class="meta-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-dota-card text-gray-400 border border-dota-border">Мид / Нюкер</button>
+                <button onclick="filterMeta('Initiator', this)" class="meta-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-dota-card text-gray-400 border border-dota-border">Инициатор</button>
+                <button onclick="filterMeta('Support', this)" class="meta-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-dota-card text-gray-400 border border-dota-border">Саппорт</button>
+            </div>
+
+            <!-- Список героев -->
+            <div id="meta-list" class="space-y-2.5">
+                <div class="text-center py-8 text-xs text-gray-400">Загрузка статистики героев из OpenDota...</div>
+            </div>
+        </section>
+
+        <!-- 3. РАЗДЕЛ: ПОИСК ИГРОКОВ (LFG) -->
+        <section id="view-lfg" class="tab-content hidden space-y-4">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h2 class="text-lg font-extrabold text-white">Поиск тиммейтов</h2>
+                    <p class="text-xs text-gray-400">Активные анкеты игроков</p>
+                </div>
+                <button onclick="openCreatePostModal()" class="flex items-center gap-1.5 bg-dota-red hover:bg-red-600 text-white text-xs font-bold px-3 py-2 rounded-xl active:scale-95 transition-all">
+                    <i data-lucide="plus" class="w-4 h-4"></i> Анкета
+                </button>
+            </div>
+
+            <!-- Список анкет -->
+            <div id="lfg-list" class="space-y-3"></div>
+        </section>
+
+        <!-- 4. РАЗДЕЛ: ПРЕДМЕТЫ -->
+        <section id="view-items" class="tab-content hidden space-y-4">
+            <div>
+                <h2 class="text-lg font-extrabold text-white">База предметов</h2>
+                <div class="relative mt-2.5">
+                    <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3.5 top-3"></i>
+                    <input type="text" id="item-search" oninput="renderItems()" placeholder="Поиск (например: BKB, Blink, Desolator)..." class="w-full bg-dota-card border border-dota-border rounded-xl pl-10 pr-4 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-dota-red">
+                </div>
+            </div>
+
+            <div id="items-list" class="grid grid-cols-1 gap-2.5"></div>
+        </section>
+
+        <!-- 5. РАЗДЕЛ: МАГАЗИН -->
+        <section id="view-shop" class="tab-content hidden space-y-4">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h2 class="text-lg font-extrabold text-white">Магазин наград</h2>
+                    <p class="text-xs text-gray-400">Обменивай золото на скины и бонусы</p>
+                </div>
+            </div>
+
+            <div id="shop-list" class="grid grid-cols-2 gap-3"></div>
+        </section>
+
+        <!-- 6. РАЗДЕЛ: МИНИ-ИГРЫ -->
+        <section id="view-games" class="tab-content hidden space-y-4">
+            <div>
+                <h2 class="text-lg font-extrabold text-white">Мини-игры</h2>
+                <p class="text-xs text-gray-400">Зарабатывай золото за знание Доты</p>
+            </div>
+
+            <!-- Игра 1: Угадай стоимость / сборку -->
+            <div class="bg-dota-card border border-dota-border rounded-2xl p-4 space-y-4">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold uppercase tracking-wider text-dota-gold flex items-center gap-1.5">
+                        <i data-lucide="help-circle" class="w-4 h-4"></i> Лавка Сидоджи: Викторина
+                    </span>
+                    <span class="text-xs bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded font-semibold">+100 Gold</span>
+                </div>
+                
+                <div id="quiz-container" class="space-y-3">
+                    <p id="quiz-question" class="text-sm font-semibold text-white">Сколько стоит Black King Bar?</p>
+                    <div id="quiz-options" class="grid grid-cols-2 gap-2"></div>
+                </div>
+            </div>
+
+            <!-- Игра 2: Ластхит кликер -->
+            <div class="bg-dota-card border border-dota-border rounded-2xl p-4 space-y-3">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold uppercase tracking-wider text-dota-red flex items-center gap-1.5">
+                        <i data-lucide="sword" class="w-4 h-4"></i> Добивание крипов
+                    </span>
+                    <span class="text-xs text-gray-400">Кликай по крипу!</span>
+                </div>
+                <div class="flex items-center justify-between bg-dota-bg p-3 rounded-xl border border-dota-border">
+                    <div>
+                        <div class="text-xs text-gray-400">Здоровье крипа</div>
+                        <div class="w-36 h-2.5 bg-gray-800 rounded-full mt-1 overflow-hidden">
+                            <div id="creep-hp-bar" class="h-full bg-dota-red transition-all duration-100" style="width: 100%;"></div>
+                        </div>
+                        <div class="text-[11px] text-gray-400 mt-1">Награда за добивание: <span class="text-dota-gold font-bold">+45 Gold</span></div>
+                    </div>
+                    <button onclick="hitCreep()" class="px-4 py-3 rounded-xl bg-gradient-to-b from-dota-red to-dota-redDark text-white font-extrabold text-sm shadow-lg active:scale-90 transition-transform">
+                        АТАКА ⚔️
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 7. РАЗДЕЛ: ОБНОВЛЕНИЯ -->
+        <section id="view-updates" class="tab-content hidden space-y-4">
+            <h2 class="text-lg font-extrabold text-white">Патчи и обновления</h2>
+            <div id="updates-list" class="space-y-3"></div>
+        </section>
+
+    </main>
+
+    <!-- НИЖНЯЯ НАВИГАЦИОННАЯ ПАНЕЛЬ (TAB BAR) -->
+    <nav class="fixed bottom-0 left-0 right-0 z-40 bg-dota-card/95 backdrop-blur-lg border-t border-dota-border px-2 py-2">
+        <div class="max-w-lg mx-auto flex justify-around items-center">
+            <button onclick="switchTab('home')" data-nav="home" class="nav-btn flex flex-col items-center gap-1 p-1.5 text-dota-red">
+                <i data-lucide="layout-grid" class="w-5 h-5"></i>
+                <span class="text-[10px] font-semibold">Хаб</span>
+            </button>
+            <button onclick="switchTab('meta')" data-nav="meta" class="nav-btn flex flex-col items-center gap-1 p-1.5 text-gray-400">
+                <i data-lucide="trending-up" class="w-5 h-5"></i>
+                <span class="text-[10px] font-semibold">Мета</span>
+            </button>
+            <button onclick="switchTab('lfg')" data-nav="lfg" class="nav-btn flex flex-col items-center gap-1 p-1.5 text-gray-400">
+                <i data-lucide="users" class="w-5 h-5"></i>
+                <span class="text-[10px] font-semibold">Пати</span>
+            </button>
+            <button onclick="switchTab('games')" data-nav="games" class="nav-btn flex flex-col items-center gap-1 p-1.5 text-gray-400">
+                <i data-lucide="gamepad-2" class="w-5 h-5"></i>
+                <span class="text-[10px] font-semibold">Игры</span>
+            </button>
+            <button onclick="switchTab('shop')" data-nav="shop" class="nav-btn flex flex-col items-center gap-1 p-1.5 text-gray-400">
+                <i data-lucide="shopping-bag" class="w-5 h-5"></i>
+                <span class="text-[10px] font-semibold">Магазин</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- МОДАЛЬНОЕ ОКНО СОЗДАНИЯ АНКЕТЫ ПОИСКА ИГРОКОВ -->
+    <div id="modal-lfg" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-dota-card border border-dota-border rounded-2xl w-full max-w-sm p-5 space-y-4">
+            <div class="flex justify-between items-center">
+                <h3 class="font-bold text-white text-base">Новая анкета поиска</h3>
+                <button onclick="closeCreatePostModal()" class="text-gray-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div class="space-y-3">
+                <div>
+                    <label class="text-xs text-gray-400 block mb-1">Твоя роль</label>
+                    <select id="lfg-role" class="w-full bg-dota-bg border border-dota-border rounded-xl p-2.5 text-sm text-white">
+                        <option value="Керри (Pos 1)">Керри (Pos 1)</option>
+                        <option value="Мид (Pos 2)">Мид (Pos 2)</option>
+                        <option value="Оффлейн (Pos 3)">Оффлейн (Pos 3)</option>
+                        <option value="Саппорт (Pos 4/5)">Саппорт (Pos 4/5)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="text-xs text-gray-400 block mb-1">Комментарий</label>
+                    <input type="text" id="lfg-desc" placeholder="Ищу адекватного саппорта на линию..." class="w-full bg-dota-bg border border-dota-border rounded-xl p-2.5 text-sm text-white">
+                </div>
+            </div>
+            <button onclick="submitLfgPost()" class="w-full py-2.5 rounded-xl bg-dota-red text-white font-bold text-sm">Опубликовать</button>
+        </div>
+    </div>
+
+    <!-- МОДАЛЬНОЕ ОКНО ПРИВЯЗКИ STEAM ID -->
+    <div id="modal-steam" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-dota-card border border-dota-border rounded-2xl w-full max-w-sm p-5 space-y-4">
+            <div class="flex justify-between items-center">
+                <h3 class="font-bold text-white text-base">Профиль Dota 2 (OpenDota)</h3>
+                <button onclick="closeSteamModal()" class="text-gray-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <p class="text-xs text-gray-400 leading-relaxed">
+                Введи свой <b>Friend ID</b> из профиля Dota 2 (например, <span class="text-white font-mono">86745912</span> — аккаунт Miracle-), чтобы загрузить реальную статистику.
+            </p>
+            <div class="space-y-2">
+                <input type="number" id="steam-id-input" placeholder="Введи Steam32 ID..." class="w-full bg-dota-bg border border-dota-border rounded-xl p-2.5 text-sm text-white focus:outline-none focus:border-dota-red">
+                <button onclick="document.getElementById('steam-id-input').value = '86745912'" class="text-[11px] text-dota-gold underline">
+                    Подставить тестовый ID (Miracle-)
+                </button>
+            </div>
+            <button id="steam-submit-btn" onclick="loadSteamProfile()" class="w-full py-2.5 rounded-xl bg-dota-red text-white font-bold text-sm">Загрузить профиль</button>
+        </div>
+    </div>
+
+    <!-- ВСПЛЫВАЮЩЕЕ УВЕДОМЛЕНИЕ (TOAST) -->
+    <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-emerald-600 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xl opacity-0 pointer-events-none transition-opacity duration-300">
+        Уведомление
+    </div>
+
+    <script>
+        // ==========================================
+        // 2. БАЗА ДАННЫХ ПРИЛОЖЕНИЯ И OPENDOTA API
+        // ==========================================
+        let heroesData = []; // Заполнится реальными данными из OpenDota API
+
+        // Загрузка реальной статистики героев из OpenDota API
+        async function fetchLiveMeta(showNotify = false) {
+            const list = document.getElementById('meta-list');
+            list.innerHTML = `<div class="text-center py-8 text-xs text-gray-400 animate-pulse">Загрузка данных с серверов Valve / OpenDota...</div>`;
+            
+            try {
+                const response = await fetch('https://api.opendota.com/api/heroStats');
+                if (!response.ok) throw new Error('Ошибка сети');
+                const rawHeroes = await response.json();
+
+                // Обрабатываем и сортируем по винрейту на Immortal ранге (8_win / 8_pick)
+                heroesData = rawHeroes
+                    .filter(h => h['8_pick'] > 100)
+                    .map(h => {
+                        const winrateNum = ((h['8_win'] / h['8_pick']) * 100);
+                        let tier = 'B';
+                        if (winrateNum >= 54) tier = 'S+';
+                        else if (winrateNum >= 52) tier = 'S';
+                        else if (winrateNum >= 50) tier = 'A';
+
+                        return {
+                            name: h.localized_name,
+                            roles: h.roles, // Массив ролей ['Carry', 'Nuker', 'Support'...]
+                            primaryRole: h.roles[0] || 'Universal',
+                            winrateNum: winrateNum,
+                            winrate: winrateNum.toFixed(1) + '%',
+                            picks: h['8_pick'],
+                            tier: tier,
+                            img: `https://cdn.cloudflare.steamstatic.com${h.icon}`
+                        };
+                    })
+                    .sort((a, b) => b.winrateNum - a.winrateNum)
+                    .slice(0, 30); // Берем топ-30 метовых героев
+
+                renderMetaList(heroesData);
+                if (showNotify) {
+                    triggerHaptic('success');
+                    showToast('Мета успешно обновлена!');
+                }
+            } catch (error) {
+                list.innerHTML = `<div class="text-center py-6 text-xs text-dota-red">Не удалось загрузить OpenDota API. Проверь интернет.</div>`;
+            }
+        }
+
+        // Модальное окно и загрузка реального профиля Steam через OpenDota
+        function openSteamModal() {
+            triggerHaptic('light');
+            document.getElementById('modal-steam').classList.remove('hidden');
+            document.getElementById('modal-steam').classList.add('flex');
+        }
+
+        function closeSteamModal() {
+            document.getElementById('modal-steam').classList.add('hidden');
+            document.getElementById('modal-steam').classList.remove('flex');
+        }
+
+        function parseDotaRank(rankTier) {
+            if (!rankTier) return 'UNCALIBRATED';
+            const medals = ['', 'HERALD', 'GUARDIAN', 'CRUSADER', 'ARCHON', 'LEGEND', 'ANCIENT', 'DIVINE', 'IMMORTAL'];
+            const medalIdx = Math.floor(rankTier / 10);
+            const stars = rankTier % 10;
+            if (medalIdx === 8) return 'IMMORTAL';
+            return `${medals[medalIdx] || 'RANK'} ${stars > 0 ? stars : ''}`;
+        }
+
+        async function loadSteamProfile() {
+            const steamId = document.getElementById('steam-id-input').value.trim();
+            if (!steamId) return showToast('Введи корректный Steam32 ID!', true);
+
+            const btn = document.getElementById('steam-submit-btn');
+            btn.textContent = 'Загрузка...';
+            btn.disabled = true;
+
+            try {
+                // Запрашиваем профиль и винрейт игрока параллельно
+                const [playerRes, wlRes] = await Promise.all([
+                    fetch(`https://api.opendota.com/api/players/${steamId}`),
+                    fetch(`https://api.opendota.com/api/players/${steamId}/wl`)
+                ]);
+
+                const playerData = await playerRes.json();
+                const wlData = await wlRes.json();
+
+                if (!playerData.profile) {
+                    throw new Error('Профиль скрыт или не найден');
+                }
+
+                // Обновляем шапку приложения реальными данными
+                document.getElementById('user-name').textContent = playerData.profile.personaname;
+                document.getElementById('user-avatar').src = playerData.profile.avatarfull;
+                document.getElementById('user-rank').textContent = parseDotaRank(playerData.rank_tier);
+
+                const totalGames = (wlData.win || 0) + (wlData.lose || 0);
+                const wr = totalGames > 0 ? ((wlData.win / totalGames) * 100).toFixed(1) : '0';
+                document.getElementById('user-subtext').innerHTML = `Матчей: <span class="text-white font-semibold">${totalGames}</span> • WR: <span class="text-emerald-400 font-semibold">${wr}%</span>`;
+
+                closeSteamModal();
+                triggerHaptic('success');
+                showToast(`Профиль ${playerData.profile.personaname} загружен!`);
+            } catch (e) {
+                triggerHaptic('error');
+                showToast('Ошибка: профиль закрыт в настройках Dota 2 или неверный ID.', true);
+            } finally {
+                btn.textContent = 'Загрузить профиль';
+                btn.disabled = false;
+            }
+        }
+
+        const lfgPosts = [
+            { user: '@kunkka_mid', rank: 'Ancient III', role: 'Мид (Pos 2)', desc: 'Ищу саппорта 4/5 для плотного апа ммр с войсом.', time: '2 мин назад' },
+            { user: '@crystal_maiden', rank: 'Divine I', role: 'Саппорт (Pos 5)', desc: 'Ставлю варды, стакаю лес. Нужен адекватный керри.', time: '7 мин назад' },
+            { user: '@axe_bringer', rank: 'Legend V', role: 'Оффлейн (Pos 3)', desc: 'Пойдем в турбо или рейтинг, без тильта.', time: '15 мин назад' }
+        ];
+
+        const itemsData = [
+            { name: 'Black King Bar', cost: 4050, category: 'Защита', desc: 'Дает невосприимчивость к эффектам и +60% сопротивления магии.' },
+            { name: 'Blink Dagger', cost: 2250, category: 'Мобильность', desc: 'Мгновенно телепортирует героя на расстояние до 1200 единиц.' },
+            { name: 'Aghanim\'s Scepter', cost: 4200, category: 'Атрибуты', desc: 'Улучшает ультимейт или дарует новую способность герою.' },
+            { name: 'Desolator', cost: 3500, category: 'Атака', desc: 'Атаки снижают броню цели на 6. Накапливает урон за убийства.' },
+            { name: 'Glimmer Cape', cost: 2150, category: 'Поддержка', desc: 'Делает союзника невидимым и дает барьер от магического урона.' }
+        ];
+
+        const shopData = [
+            { id: 1, title: 'Dota Plus (1 мес.)', price: 1000, tag: 'ХИТ', icon: 'crown' },
+            { id: 2, title: 'Arcana: Pudge', price: 3500, tag: 'ARCANA', icon: 'flame' },
+            { id: 3, title: 'Сокровищница 2026', price: 450, tag: 'КЕЙС', icon: 'box' },
+            { id: 4, title: 'Immortal на Invoker', price: 800, tag: 'RARE', icon: 'sparkles' }
+        ];
+
+        const updatesData = [
+            { version: 'Патч 7.38b', date: 'Сегодня', summary: 'Ослаблен урон от способностей Ringmaster. Увеличена стоимость Gleipnir на 150 золота.' },
+            { version: 'Патч 7.38a', date: '5 дней назад', summary: 'Исправлены критические баги с нейтральными предметами 4-го разряда и рунами мудрости.' },
+            { version: 'Глобальное обновление 7.38', date: '2 недели назад', summary: 'Изменена карта вокруг логова Рошана, добавлены новые аспекты для 15 героев.' }
+        ];
+
+        const quizzes = [
+            { q: 'Сколько золота стоит Black King Bar?', options: ['3950', '4050', '4200', '3800'], correct: 1 },
+            { q: 'Какой атрибут основной у Shadow Fiend?', options: ['Сила', 'Интеллект', 'Ловкость', 'Универсал'], correct: 2 },
+            { q: 'На какой минуте появляется первый Терзатель (Tormentor)?', options: ['15:00', '20:00', '25:00', '10:00'], correct: 1 }
+        ];
+        let currentQuizIndex = 0;
+
+        // ==========================================
+        // 3. НАВИГАЦИЯ МЕЖДУ ВКЛАДКАМИ
+        // ==========================================
+        function switchTab(tabId) {
+            triggerHaptic('light');
+            
+            // Скрываем все секции
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            // Показываем нужную
+            document.getElementById(`view-${tabId}`).classList.remove('hidden');
+
+            // Обновляем подсветку нижнего меню
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                if (btn.dataset.nav === tabId) {
+                    btn.classList.remove('text-gray-400');
+                    btn.classList.add('text-dota-red');
+                } else {
+                    btn.classList.remove('text-dota-red');
+                    btn.classList.add('text-gray-400');
+                }
+            });
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // ==========================================
+        // 4. РЕНДЕР РАЗДЕЛОВ
+        // ==========================================
+        function filterMeta(role, btnElement) {
+            triggerHaptic('light');
+            document.querySelectorAll('.meta-filter-btn').forEach(btn => {
+                btn.className = 'meta-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-dota-card text-gray-400 border border-dota-border';
+            });
+            if (btnElement) {
+                btnElement.className = 'meta-filter-btn active px-3 py-1.5 rounded-xl text-xs font-semibold bg-dota-red text-white';
+            }
+
+            const filtered = role === 'ALL' ? heroesData : heroesData.filter(h => h.roles.includes(role));
+            renderMetaList(filtered);
+        }
+
+        function renderMetaList(listData) {
+            const list = document.getElementById('meta-list');
+            if (!listData.length) {
+                list.innerHTML = `<div class="text-center py-6 text-xs text-gray-400">Герои не найдены</div>`;
+                return;
+            }
+            list.innerHTML = listData.map(hero => `
+                <div class="flex items-center justify-between bg-dota-card border border-dota-border p-3 rounded-2xl">
+                    <div class="flex items-center gap-3">
+                        <img src="${hero.img}" onerror="this.src='https://placehold.co/64x64/1e2433/ffffff?text=D2'" alt="${hero.name}" class="w-10 h-10 rounded-xl bg-dota-bg object-contain p-1 border border-dota-border">
+                        <div>
+                            <div class="font-bold text-sm text-white">${hero.name}</div>
+                            <div class="text-[11px] text-gray-400">${hero.roles.slice(0, 2).join(', ')} • ${hero.picks} игр</div>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <div class="font-extrabold text-sm ${hero.winrateNum >= 52 ? 'text-emerald-400' : 'text-gray-200'}">${hero.winrate}</div>
+                        <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-dota-gold/20 text-dota-gold">Tier ${hero.tier}</span>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function renderLfg() {
+            const list = document.getElementById('lfg-list');
+            list.innerHTML = lfgPosts.map(post => `
+                <div class="bg-dota-card border border-dota-border p-3.5 rounded-2xl space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <span class="font-bold text-sm text-white">${post.user}</span>
+                            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-400">${post.rank}</span>
+                        </div>
+                        <span class="text-[11px] text-gray-500">${post.time}</span>
+                    </div>
+                    <p class="text-xs text-gray-300">${post.desc}</p>
+                    <div class="flex items-center justify-between pt-1">
+                        <span class="text-[11px] font-semibold text-gray-400">Роль: <span class="text-white">${post.role}</span></span>
+                        <button onclick="invitePlayer('${post.user}')" class="text-xs font-bold bg-white/10 hover:bg-white/20 text-white px-3 py-1.5 rounded-lg transition-colors">
+                            Написать в ЛС
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function invitePlayer(username) {
+            triggerHaptic('success');
+            showToast(`Запрос отправлен игроку ${username}!`);
+        }
+
+        function openCreatePostModal() {
+            document.getElementById('modal-lfg').classList.remove('hidden');
+            document.getElementById('modal-lfg').classList.add('flex');
+        }
+
+        function closeCreatePostModal() {
+            document.getElementById('modal-lfg').classList.add('hidden');
+            document.getElementById('modal-lfg').classList.remove('flex');
+        }
+
+        function submitLfgPost() {
+            const role = document.getElementById('lfg-role').value;
+            const desc = document.getElementById('lfg-desc').value.trim();
+            if (!desc) return showToast('Напиши короткий комментарий!', true);
+
+            lfgPosts.unshift({
+                user: '@' + document.getElementById('user-name').textContent,
+                rank: 'Divine IV',
+                role: role,
+                desc: desc,
+                time: 'Только что'
+            });
+            document.getElementById('lfg-desc').value = '';
+            closeCreatePostModal();
+            renderLfg();
+            triggerHaptic('success');
+            showToast('Анкета опубликована!');
+        }
+
+        function renderItems() {
+            const query = document.getElementById('item-search').value.toLowerCase();
+            const filtered = itemsData.filter(i => i.name.toLowerCase().includes(query) || i.category.toLowerCase().includes(query));
+            
+            document.getElementById('items-list').innerHTML = filtered.map(item => `
+                <div class="bg-dota-card border border-dota-border p-3.5 rounded-2xl space-y-1.5">
+                    <div class="flex items-center justify-between">
+                        <span class="font-bold text-sm text-white">${item.name}</span>
+                        <span class="flex items-center gap-1 text-xs font-bold text-dota-gold">
+                            <i data-lucide="coins" class="w-3.5 h-3.5"></i> ${item.cost}
+                        </span>
+                    </div>
+                    <span class="inline-block text-[10px] text-purple-400 bg-purple-500/10 px-2 py-0.5 rounded">${item.category}</span>
+                    <p class="text-xs text-gray-400 leading-relaxed">${item.desc}</p>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function renderShop() {
+            document.getElementById('shop-list').innerHTML = shopData.map(item => `
+                <div class="bg-dota-card border border-dota-border p-3.5 rounded-2xl flex flex-col justify-between space-y-3">
+                    <div>
+                        <div class="flex justify-between items-start mb-2">
+                            <div class="w-10 h-10 rounded-xl bg-dota-red/15 text-dota-red flex items-center justify-center">
+                                <i data-lucide="${item.icon}" class="w-5 h-5"></i>
+                            </div>
+                            <span class="text-[9px] font-extrabold bg-white/10 text-gray-300 px-1.5 py-0.5 rounded">${item.tag}</span>
+                        </div>
+                        <h4 class="font-bold text-sm text-white">${item.title}</h4>
+                    </div>
+                    <button onclick="buyShopItem(${item.price}, '${item.title}')" class="w-full py-2 rounded-xl bg-dota-bg hover:bg-dota-red border border-dota-border hover:border-dota-red text-xs font-bold text-dota-gold hover:text-white transition-colors flex items-center justify-center gap-1">
+                        <span>${item.price}</span> <i data-lucide="coins" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function buyShopItem(price, title) {
+            if (userGold >= price) {
+                updateGold(-price);
+                triggerHaptic('success');
+                showToast(`Куплено: ${title}!`);
+            } else {
+                triggerHaptic('error');
+                showToast('Недостаточно золота! Поиграй в мини-игры.', true);
+            }
+        }
+
+        function renderUpdates() {
+            document.getElementById('updates-list').innerHTML = updatesData.map(upd => `
+                <div class="bg-dota-card border border-dota-border p-4 rounded-2xl space-y-1.5">
+                    <div class="flex items-center justify-between">
+                        <span class="font-bold text-sm text-dota-red">${upd.version}</span>
+                        <span class="text-[11px] text-gray-500">${upd.date}</span>
+                    </div>
+                    <p class="text-xs text-gray-300 leading-relaxed">${upd.summary}</p>
+                </div>
+            `).join('');
+        }
+
+        // ==========================================
+        // 5. ЛОГИКА МИНИ-ИГР
+        // ==========================================
+        function renderQuiz() {
+            const q = quizzes[currentQuizIndex];
+            document.getElementById('quiz-question').textContent = q.q;
+            document.getElementById('quiz-options').innerHTML = q.options.map((opt, idx) => `
+                <button onclick="answerQuiz(${idx})" class="py-2.5 px-3 rounded-xl bg-dota-bg hover:bg-white/10 border border-dota-border text-xs font-semibold text-white transition-colors">
+                    ${opt}
+                </button>
+            `).join('');
+        }
+
+        function answerQuiz(idx) {
+            const q = quizzes[currentQuizIndex];
+            if (idx === q.correct) {
+                updateGold(100);
+                triggerHaptic('success');
+                showToast('Верно! +100 золота');
+            } else {
+                triggerHaptic('error');
+                showToast('Неверно! Попробуй следующий вопрос.', true);
+            }
+            currentQuizIndex = (currentQuizIndex + 1) % quizzes.length;
+            renderQuiz();
+        }
+
+        let creepHp = 100;
+        function hitCreep() {
+            triggerHaptic('medium');
+            creepHp -= 34;
+            if (creepHp <= 0) {
+                creepHp = 100;
+                updateGold(45);
+                triggerHaptic('success');
+                showToast('Крип добит! +45 Gold');
+            }
+            document.getElementById('creep-hp-bar').style.width = `${creepHp}%`;
+        }
+
+        // Первичная инициализация интерфейса
+        window.onload = () => {
+            lucide.createIcons();
+            fetchLiveMeta(false); // Загружаем реальную мету при запуске
+            renderLfg();
+            renderItems();
+            renderShop();
+            renderUpdates();
+            renderQuiz();
+        };
+    </script>
+</body>
+</html>
